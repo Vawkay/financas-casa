@@ -9,6 +9,10 @@ This version has breaking changes — APIs, conventions, and file structure may 
 App de finanças pessoais que substitui uma planilha. Plano completo e faseamento em
 `../.claude/plans/fluffy-snacking-quill.md` (fora do repo).
 
+**Memória do projeto para IA:** contexto de negócio, perfil do usuário e formatos de dados
+externos (ex: extrato do Mercado Pago) ficam versionados em `docs/memoria-ia/` — leia antes
+de tomar decisões de modelagem ou importação. Nunca colocar segredo/credencial lá.
+
 ## Stack
 - **Next.js 16** (App Router, Turbopack) + **React 19** + **TypeScript** + **Tailwind v4**.
 - **Supabase**: Postgres (dados) + Auth (magic link) + Storage (arquivos de extrato).
