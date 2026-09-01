@@ -36,9 +36,13 @@ export type Bill = {
 export function BillRow({
   bill,
   categories,
+  selected = false,
+  onToggleSelected,
 }: {
   bill: Bill;
   categories: Opt[];
+  selected?: boolean;
+  onToggleSelected?: () => void;
 }) {
   const [pending, start] = useTransition();
   const [editing, setEditing] = useState(false);
@@ -171,7 +175,10 @@ export function BillRow({
 
   return (
     <div
-      className={`flex items-center gap-3 px-4 py-2.5 text-sm ${pending ? "opacity-60" : ""}`}
+      onClick={onToggleSelected}
+      className={`flex cursor-pointer items-center gap-3 px-4 py-2.5 text-sm transition-colors ${
+        pending ? "opacity-60" : ""
+      } ${selected ? "bg-primary/10 ring-1 ring-inset ring-primary/40" : "hover:bg-muted/40"}`}
     >
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <BillIcon name={bill.name} />
@@ -227,7 +234,10 @@ export function BillRow({
 
       {/* Botão A pagar / Pago */}
       <button
-        onClick={() => start(async () => void (await cycleBillStatus(bill.id)))}
+        onClick={(e) => {
+          e.stopPropagation();
+          start(async () => void (await cycleBillStatus(bill.id)));
+        }}
         disabled={pending}
         title={isPago ? "Clique para desfazer pagamento" : "Clique para marcar como pago"}
         className={`w-20 shrink-0 rounded-full px-2.5 py-1 text-center text-xs font-medium cursor-pointer transition-colors ${
@@ -240,7 +250,10 @@ export function BillRow({
       {/* Caixinha de reservado */}
       <div className="flex w-10 shrink-0 justify-center">
         <button
-          onClick={() => start(async () => void (await toggleBillReservado(bill.id)))}
+          onClick={(e) => {
+            e.stopPropagation();
+            start(async () => void (await toggleBillReservado(bill.id)));
+          }}
           disabled={pending || isPago}
           title={isPago ? "Já pago" : isReservado ? "Remover reserva" : "Marcar como reservado"}
           className={`flex h-5 w-5 items-center justify-center rounded border text-[11px] font-bold transition-colors ${
@@ -255,16 +268,20 @@ export function BillRow({
 
       <div className="flex w-14 shrink-0 items-center justify-end gap-2">
         <button
-          onClick={() => setEditing(true)}
+          onClick={(e) => {
+            e.stopPropagation();
+            setEditing(true);
+          }}
           title="Editar"
           className="text-muted-foreground hover:text-foreground"
         >
           <Pencil className="h-4 w-4" />
         </button>
         <button
-          onClick={() =>
-            start(async () => void (await deleteMonthlyBill(bill.id)))
-          }
+          onClick={(e) => {
+            e.stopPropagation();
+            start(async () => void (await deleteMonthlyBill(bill.id)));
+          }}
           disabled={pending}
           title="Remover"
           className="text-muted-foreground hover:text-[var(--negative)]"

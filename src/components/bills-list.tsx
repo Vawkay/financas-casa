@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import { ArrowUpDown } from "lucide-react";
+import { useState, useMemo, useEffect } from "react";
+import { createPortal } from "react-dom";
+import { ArrowUpDown, X } from "lucide-react";
 import { BillRow, type Bill } from "@/components/bill-row";
+import { formatBRL } from "@/lib/utils";
 
 type Opt = { id: string; name: string };
 type Filter = "all" | "A_PAGAR" | "RESERVADO" | "PAGO";
@@ -33,6 +35,35 @@ export function BillsList({
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("default");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+
+  const toggleSelected = (id: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const clearSelected = () => setSelected(new Set());
+
+  useEffect(() => {
+    if (selected.size === 0) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") clearSelected();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [selected.size]);
+
+  const selectedSum = useMemo(
+    () =>
+      bills
+        .filter((b) => selected.has(b.id))
+        .reduce((s, b) => s + Number(b.amount), 0),
+    [bills, selected],
+  );
 
   const counts = useMemo(
     () => ({
@@ -112,10 +143,37 @@ export function BillsList({
       ) : (
         <div className="divide-y divide-border">
           {displayed.map((b) => (
-            <BillRow key={b.id} bill={b} categories={categories} />
+            <BillRow
+              key={b.id}
+              bill={b}
+              categories={categories}
+              selected={selected.has(b.id)}
+              onToggleSelected={() => toggleSelected(b.id)}
+            />
           ))}
         </div>
       )}
+
+      {selected.size > 0 &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="fixed bottom-5 left-1/2 z-[9999] flex -translate-x-1/2 items-center gap-3 rounded-full border border-border bg-[#232323] py-2 pl-4 pr-2 text-sm shadow-2xl">
+            <span className="text-muted-foreground">
+              {selected.size} {selected.size === 1 ? "selecionada" : "selecionadas"}
+            </span>
+            <span className="font-semibold tabular-nums">
+              {formatBRL(selectedSum)}
+            </span>
+            <button
+              onClick={clearSelected}
+              title="Limpar seleção (Esc)"
+              className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
