@@ -120,6 +120,8 @@ export async function getMonthlyBills(month: string = monthKey()) {
       status: monthlyBillStatus.status,
       installmentNo: monthlyBillStatus.installmentNo,
       installmentTotal: monthlyBillStatus.installmentTotal,
+      pixKey: monthlyBillStatus.pixKey,
+      notes: monthlyBillStatus.notes,
       categoryId: monthlyBillStatus.categoryId,
       categoryName: category.name,
     })

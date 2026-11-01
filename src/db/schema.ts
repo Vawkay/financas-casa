@@ -196,6 +196,8 @@ export const monthlyBillStatus = pgTable(
       () => transaction.id,
       { onDelete: "set null" },
     ),
+    pixKey: text("pix_key"), // chave PIX p/ copiar na hora de pagar
+    notes: text("notes"), // observações livres (recebedor, banco...)
     createdAt: createdAt(),
   },
   (t) => [

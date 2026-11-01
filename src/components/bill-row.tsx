@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
-import { Trash2, Pencil, Check, X, Info } from "lucide-react";
+import { Trash2, Pencil, Check, X, Info, StickyNote, Copy } from "lucide-react";
 import {
   cycleBillStatus,
   toggleBillReservado,
@@ -10,7 +10,7 @@ import {
   updateMonthlyBill,
 } from "@/lib/actions";
 import { formatBRL } from "@/lib/utils";
-import { Input, Select } from "@/components/ui/field";
+import { Input, Select, Textarea } from "@/components/ui/field";
 import { BillIcon } from "@/components/bill-icon";
 
 const BTN_STYLE = {
@@ -30,6 +30,8 @@ export type Bill = {
   installmentTotal: number | null;
   categoryName: string | null;
   categoryId?: string | null;
+  pixKey?: string | null;
+  notes?: string | null;
   pct: number;
 };
 
@@ -46,8 +48,34 @@ export function BillRow({
 }) {
   const [pending, start] = useTransition();
   const [editing, setEditing] = useState(false);
-  const [tipPos, setTipPos] = useState<{ x: number; y: number } | null>(null);
+  const [tipPos, setTipPos] = useState<{
+    kind: "parcela" | "obs";
+    x: number;
+    y: number;
+  } | null>(null);
+  const [copied, setCopied] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+
+  const hasObs = Boolean(bill.pixKey || bill.notes);
+
+  // Abre/fecha a janelinha ancorada no botão clicado.
+  function toggleTip(kind: "parcela" | "obs", e: React.MouseEvent<HTMLButtonElement>) {
+    e.stopPropagation();
+    if (tipPos?.kind === kind) {
+      setTipPos(null);
+      return;
+    }
+    const r = e.currentTarget.getBoundingClientRect();
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - 296));
+    setCopied(false);
+    setTipPos({ kind, x: left, y: r.bottom + 6 });
+  }
+
+  async function copyPix() {
+    if (!bill.pixKey) return;
+    await navigator.clipboard.writeText(bill.pixKey);
+    setCopied(true);
+  }
 
   const isPago = bill.status === "PAGO";
   const isReservado = bill.status === "RESERVADO";
@@ -161,6 +189,21 @@ export function BillRow({
             <X className="h-4 w-4" />
           </button>
         </div>
+        <div className="flex flex-wrap items-start gap-2">
+          <Input
+            name="pixKey"
+            defaultValue={bill.pixKey ?? ""}
+            placeholder="Chave PIX (opcional)"
+            className="w-64"
+          />
+          <Textarea
+            name="notes"
+            defaultValue={bill.notes ?? ""}
+            placeholder="Observações: recebedor, banco... (opcional)"
+            rows={2}
+            className="min-w-48 flex-1"
+          />
+        </div>
         <label className="flex items-center gap-2 text-xs text-muted-foreground">
           <input
             type="checkbox"
@@ -192,19 +235,7 @@ export function BillRow({
                 </span>
                 <button
                   type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (tipPos) {
-                      setTipPos(null);
-                      return;
-                    }
-                    const r = e.currentTarget.getBoundingClientRect();
-                    const left = Math.max(
-                      8,
-                      Math.min(r.left, window.innerWidth - 248),
-                    );
-                    setTipPos({ x: left, y: r.bottom + 6 });
-                  }}
+                  onClick={(e) => toggleTip("parcela", e)}
                   title="Detalhes da parcela"
                   aria-label="Detalhes da parcela"
                   className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-primary"
@@ -212,6 +243,17 @@ export function BillRow({
                   <Info className="h-3.5 w-3.5" />
                 </button>
               </span>
+            )}
+            {hasObs && (
+              <button
+                type="button"
+                onClick={(e) => toggleTip("obs", e)}
+                title="Observações / chave PIX"
+                aria-label="Observações / chave PIX"
+                className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-primary"
+              >
+                <StickyNote className="h-3.5 w-3.5" />
+              </button>
             )}
           </div>
           <div className="text-xs text-muted-foreground">
@@ -291,7 +333,49 @@ export function BillRow({
       </div>
 
       {/* Janelinha flutuante (portal) — só ao tocar no (i), na frente de tudo. */}
-      {tipPos &&
+      {tipPos?.kind === "obs" &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="fixed z-[9999] w-72 space-y-2 rounded-lg border border-border bg-[#232323] p-3 text-xs shadow-2xl"
+            style={{ left: tipPos.x, top: tipPos.y }}
+          >
+            <div className="font-medium text-foreground">{bill.name}</div>
+            {bill.pixKey && (
+              <div>
+                <div className="mb-1 text-muted-foreground">Chave PIX</div>
+                <div className="flex items-center gap-2 rounded-md bg-muted/60 px-2 py-1.5">
+                  <span className="min-w-0 flex-1 break-all font-mono">
+                    {bill.pixKey}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={copyPix}
+                    title="Copiar chave PIX"
+                    className={`flex shrink-0 items-center gap-1 rounded px-1.5 py-1 font-medium ${
+                      copied
+                        ? "text-primary"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    }`}
+                  >
+                    {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copied ? "Copiado" : "Copiar"}
+                  </button>
+                </div>
+              </div>
+            )}
+            {bill.notes && (
+              <div>
+                <div className="mb-1 text-muted-foreground">Observações</div>
+                <p className="whitespace-pre-wrap text-foreground">{bill.notes}</p>
+              </div>
+            )}
+          </div>,
+          document.body,
+        )}
+
+      {tipPos?.kind === "parcela" &&
         typeof document !== "undefined" &&
         createPortal(
           <div

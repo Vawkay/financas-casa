@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { addMonthlyBill } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
-import { Input, Select, Label } from "@/components/ui/field";
+import { Input, Select, Label, Textarea } from "@/components/ui/field";
 
 type Opt = { id: string; name: string };
 
@@ -86,6 +86,16 @@ export function BillForm({
           className="h-7 w-12 text-center"
         />
         <span className="text-[11px]">(opcional)</span>
+      </div>
+
+      <div>
+        <Label htmlFor="pixKey">Chave PIX (opcional)</Label>
+        <Input id="pixKey" name="pixKey" placeholder="CPF, e-mail, telefone ou aleatória" />
+      </div>
+
+      <div>
+        <Label htmlFor="notes">Observações (opcional)</Label>
+        <Textarea id="notes" name="notes" rows={2} placeholder="Recebedor, banco..." />
       </div>
 
       <label className="flex items-center gap-2 text-xs text-muted-foreground">

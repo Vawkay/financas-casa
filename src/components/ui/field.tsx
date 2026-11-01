@@ -12,7 +12,15 @@ export const Input = React.forwardRef<
 ));
 Input.displayName = "Input";
 
-export const Select = React.forwardRef<
+export const Textarea = React.forwardRef<
+  HTMLTextAreaElement,
+  React.TextareaHTMLAttributes<HTMLTextAreaElement>
+>(({ className, ...props }, ref) => (
+  <textarea ref={ref} className={cn(base, "resize-y", className)} {...props} />
+));
+Textarea.displayName = "Textarea";
+
+export const Select =React.forwardRef<
   HTMLSelectElement,
   React.SelectHTMLAttributes<HTMLSelectElement>
 >(({ className, children, ...props }, ref) => (

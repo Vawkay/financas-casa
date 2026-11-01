@@ -380,6 +380,8 @@ export async function addMonthlyBill(formData: FormData) {
   const instTotalRaw = String(formData.get("installmentTotal") ?? "").trim();
   const installmentNo = instNoRaw ? Number(instNoRaw) : null;
   const installmentTotal = instTotalRaw ? Number(instTotalRaw) : null;
+  const pixKey = String(formData.get("pixKey") ?? "").trim() || null;
+  const notes = String(formData.get("notes") ?? "").trim() || null;
 
   if (!name) return { ok: false, message: "Informe o nome da conta." };
   if (!amount || Number(amount) <= 0)
@@ -412,6 +414,8 @@ export async function addMonthlyBill(formData: FormData) {
     status,
     installmentNo,
     installmentTotal,
+    pixKey,
+    notes,
   });
 
   revalidatePath("/contas");
@@ -476,6 +480,8 @@ export async function updateMonthlyBill(formData: FormData) {
   const instTotalRaw = String(formData.get("installmentTotal") ?? "").trim();
   const installmentNo = instNoRaw ? Number(instNoRaw) : null;
   const installmentTotal = instTotalRaw ? Number(instTotalRaw) : null;
+  const pixKey = String(formData.get("pixKey") ?? "").trim() || null;
+  const notes = String(formData.get("notes") ?? "").trim() || null;
   // Por padrão o valor é só deste mês; marque para virar o padrão dos próximos.
   const applyAmountForward = formData.get("applyAmountForward") === "on";
 
@@ -494,7 +500,16 @@ export async function updateMonthlyBill(formData: FormData) {
   // Atualiza apenas ESTE mês (meses passados são linhas independentes).
   await db
     .update(monthlyBillStatus)
-    .set({ name, amount, dueDay, categoryId, installmentNo, installmentTotal })
+    .set({
+      name,
+      amount,
+      dueDay,
+      categoryId,
+      installmentNo,
+      installmentTotal,
+      pixKey,
+      notes,
+    })
     .where(
       and(eq(monthlyBillStatus.id, id), eq(monthlyBillStatus.userId, user.id)),
     );
@@ -574,6 +589,8 @@ export async function generateMonthFromRecurring(month: string) {
       categoryId: monthlyBillStatus.categoryId,
       installmentNo: monthlyBillStatus.installmentNo,
       installmentTotal: monthlyBillStatus.installmentTotal,
+      pixKey: monthlyBillStatus.pixKey,
+      notes: monthlyBillStatus.notes,
       recurringDefaultAmount: recurringBill.defaultAmount,
     })
     .from(monthlyBillStatus)
@@ -613,6 +630,8 @@ export async function generateMonthFromRecurring(month: string) {
       status: "A_PAGAR",
       installmentNo: b.installmentTotal ? (b.installmentNo ?? 0) + 1 : null,
       installmentTotal: b.installmentTotal,
+      pixKey: b.pixKey,
+      notes: b.notes,
     });
   }
 
