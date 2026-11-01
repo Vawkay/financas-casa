@@ -95,7 +95,7 @@ export function BillForm({
 
       <div>
         <Label htmlFor="notes">Observações (opcional)</Label>
-        <Textarea id="notes" name="notes" rows={2} placeholder="Recebedor, banco..." />
+        <Textarea id="notes" name="notes" rows={1} placeholder="Recebedor, banco..." />
       </div>
 
       <label className="flex items-center gap-2 text-xs text-muted-foreground">

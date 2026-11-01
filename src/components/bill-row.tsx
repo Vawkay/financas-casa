@@ -200,7 +200,7 @@ export function BillRow({
             name="notes"
             defaultValue={bill.notes ?? ""}
             placeholder="Observações: recebedor, banco... (opcional)"
-            rows={2}
+            rows={1}
             className="min-w-48 flex-1"
           />
         </div>
