@@ -1,5 +1,9 @@
 /** Tipos do pipeline de importação de extrato. */
 
+/** Mensagem única para quando a IA é pedida mas não há GEMINI_API_KEY. */
+export const GEMINI_KEY_MISSING_MESSAGE =
+  "A chave GEMINI_API_KEY não está configurada. Adicione-a no .env.local (local) ou nas variáveis de ambiente da Vercel (produção) para usar a IA.";
+
 export type TxKind = "INCOME" | "EXPENSE" | "TRANSFER";
 
 /** Linha crua já normalizada a partir do arquivo (CSV/XLSX/OFX/PDF). */

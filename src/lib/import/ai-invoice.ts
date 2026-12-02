@@ -1,5 +1,5 @@
 import "server-only";
-import type { ParsedTx } from "./types";
+import { GEMINI_KEY_MISSING_MESSAGE, type ParsedTx } from "./types";
 
 /**
  * Extrai as compras de uma fatura de cartão (texto bruto) usando o Gemini.
@@ -64,7 +64,7 @@ export async function extractInvoiceWithGemini(
   fallbackDueDate: Date = new Date(),
 ): Promise<ParsedTx[]> {
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) throw new Error("Configure GEMINI_API_KEY para importar faturas.");
+  if (!apiKey) throw new Error(GEMINI_KEY_MISSING_MESSAGE);
 
   const model = process.env.GEMINI_MODEL || "gemini-flash-latest";
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;

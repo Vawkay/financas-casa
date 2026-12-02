@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatBRL, formatDate } from "@/lib/utils";
+import { GEMINI_KEY_MISSING_MESSAGE } from "@/lib/import/types";
 
 type Opt = { id: string; name: string; type?: string; hasPassword?: boolean };
 
@@ -350,6 +351,13 @@ export function ImportClient({
                 categorizar o que as regras não resolveram.
               </p>
             )
+          )}
+          {!hasAI && (
+            <p className="text-xs text-[var(--warning)]">
+              IA desativada: {GEMINI_KEY_MISSING_MESSAGE} A leitura de extrato
+              continua funcionando; só a sugestão por IA e a leitura de faturas
+              dependem da chave.
+            </p>
           )}
           {pending && action ? (
             <div className="rounded-md border border-primary/30 bg-primary/5 p-3">

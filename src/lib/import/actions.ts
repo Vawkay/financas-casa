@@ -18,6 +18,7 @@ import { extractPdfText, isPasswordError } from "./pdf-text";
 import { extractInvoiceWithGemini } from "./ai-invoice";
 import { merchantKey, normalize } from "./merchant";
 import { prettyMerchant } from "./merchant-name";
+import { GEMINI_KEY_MISSING_MESSAGE } from "./types";
 import type { TxKind, TxHint, ClassifiedTx, ParsedTx } from "./types";
 
 /**
@@ -179,6 +180,12 @@ export async function analyzeStatement(formData: FormData): Promise<{
   const isInvoice = acc?.type === "CREDIT_CARD" || acc?.type === "LOAN";
   const password = passwordOverride || acc?.password || "";
 
+  // Fatura (IA) e "Sugerir com IA" dependem da chave: avisa antes de qualquer
+  // processamento, para não ser confundido com erro de senha/arquivo.
+  if ((useAI || isInvoice) && !process.env.GEMINI_API_KEY) {
+    return { ok: false, message: GEMINI_KEY_MISSING_MESSAGE };
+  }
+
   const buffer = Buffer.from(await file.arrayBuffer());
 
   let parsedTxs: ParsedTx[];
@@ -222,7 +229,7 @@ export async function analyzeStatement(formData: FormData): Promise<{
   if (!isInvoiceImport) classified = aggregateCofrinho(classified);
 
   let aiUsed = false;
-  if (useAI && process.env.GEMINI_API_KEY) {
+  if (useAI) {
     classified = await suggestWithGemini(classified, catNames);
     aiUsed = true;
   }
