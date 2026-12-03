@@ -10,6 +10,7 @@ import {
   updateMonthlyBill,
 } from "@/lib/actions";
 import { formatBRL } from "@/lib/utils";
+import { SUBSCRIPTION_ALERT_PCT } from "@/lib/subscriptions";
 import { Input, Select, Textarea } from "@/components/ui/field";
 import { BillIcon } from "@/components/bill-icon";
 
@@ -32,17 +33,21 @@ export type Bill = {
   categoryId?: string | null;
   pixKey?: string | null;
   notes?: string | null;
+  accountId?: string | null; // cartão, quando esta conta é a fatura dele
+  subsPct?: number | null; // % de assinaturas na fatura deste cartão no mês
   pct: number;
 };
 
 export function BillRow({
   bill,
   categories,
+  cards = [],
   selected = false,
   onToggleSelected,
 }: {
   bill: Bill;
   categories: Opt[];
+  cards?: Opt[];
   selected?: boolean;
   onToggleSelected?: () => void;
 }) {
@@ -203,6 +208,21 @@ export function BillRow({
             rows={1}
             className="min-w-48 flex-1"
           />
+          {cards.length > 0 && (
+            <Select
+              name="accountId"
+              defaultValue={bill.accountId ?? ""}
+              className="w-56"
+              title="Se esta conta é a fatura de um cartão, escolha qual"
+            >
+              <option value="">Não é fatura de cartão</option>
+              {cards.map((c) => (
+                <option key={c.id} value={c.id}>
+                  Fatura: {c.name}
+                </option>
+              ))}
+            </Select>
+          )}
         </div>
         <label className="flex items-center gap-2 text-xs text-muted-foreground">
           <input
@@ -265,6 +285,19 @@ export function BillRow({
           </div>
         </div>
       </div>
+
+      {bill.subsPct != null && bill.subsPct > 0 && (
+        <span
+          title="Parte desta fatura que são assinaturas (ver Assinaturas)"
+          className={`hidden shrink-0 rounded-full border px-2 py-0.5 text-[11px] tabular-nums sm:inline ${
+            bill.subsPct > SUBSCRIPTION_ALERT_PCT
+              ? "border-[var(--warning)]/40 text-[var(--warning)]"
+              : "border-primary/40 text-primary"
+          }`}
+        >
+          assinaturas {(bill.subsPct * 100).toFixed(1).replace(".", ",")}%
+        </span>
+      )}
 
       <div className="hidden w-16 shrink-0 text-right text-xs text-muted-foreground sm:block tabular-nums">
         {(bill.pct * 100).toFixed(1)}%

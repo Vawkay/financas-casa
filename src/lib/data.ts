@@ -10,9 +10,15 @@ import {
   incomeSource,
   monthlyIncome,
   debt,
+  subscription,
 } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { monthKey } from "@/lib/utils";
+import {
+  buildSummary,
+  type SubscriptionItem,
+  type SubscriptionSummary,
+} from "@/lib/subscriptions";
 
 /** Limites de data (string YYYY-MM-DD) de um mês YYYY-MM. */
 function monthRange(month: string) {
@@ -123,6 +129,7 @@ export async function getMonthlyBills(month: string = monthKey()) {
       pixKey: monthlyBillStatus.pixKey,
       notes: monthlyBillStatus.notes,
       categoryId: monthlyBillStatus.categoryId,
+      accountId: monthlyBillStatus.accountId,
       categoryName: category.name,
     })
     .from(monthlyBillStatus)
@@ -134,6 +141,78 @@ export async function getMonthlyBills(month: string = monthKey()) {
       ),
     )
     .orderBy(desc(monthlyBillStatus.amount));
+}
+
+/* ------------------------------------------------------------------ */
+/* Assinaturas                                                        */
+/* ------------------------------------------------------------------ */
+
+/** Cartões de crédito ativos (não arquivados). */
+export async function getCreditCards() {
+  const accounts = await getAccounts();
+  return accounts.filter((a) => a.type === "CREDIT_CARD");
+}
+
+/**
+ * Resumo de assinaturas do mês: por cartão (valor, % da fatura) e totais.
+ * A fatura de um cartão é a soma das contas do mês ligadas a ele (account_id).
+ */
+export async function getSubscriptionSummary(
+  month: string = monthKey(),
+): Promise<SubscriptionSummary> {
+  const user = await requireUser();
+
+  const [rows, cards, allCards, faturas] = await Promise.all([
+    db
+      .select()
+      .from(subscription)
+      .where(eq(subscription.userId, user.id))
+      .orderBy(subscription.name),
+    getCreditCards(),
+    db
+      .select({ id: account.id, name: account.name })
+      .from(account)
+      .where(and(eq(account.userId, user.id), eq(account.type, "CREDIT_CARD"))),
+    db
+      .select({
+        accountId: monthlyBillStatus.accountId,
+        total: sql<string>`coalesce(sum(${monthlyBillStatus.amount}), 0)`,
+      })
+      .from(monthlyBillStatus)
+      .where(
+        and(
+          eq(monthlyBillStatus.userId, user.id),
+          eq(monthlyBillStatus.month, month),
+          sql`${monthlyBillStatus.accountId} is not null`,
+        ),
+      )
+      .groupBy(monthlyBillStatus.accountId),
+  ]);
+
+  const subs: SubscriptionItem[] = rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    amount: Number(r.amount),
+    cycle: r.cycle,
+    billingDay: r.billingDay,
+    billingMonth: r.billingMonth,
+    accountId: r.accountId,
+    endsOn: r.endsOn,
+    notes: r.notes,
+  }));
+
+  const faturaByCard = new Map<string, number>();
+  for (const f of faturas) {
+    if (f.accountId) faturaByCard.set(f.accountId, Number(f.total));
+  }
+
+  return buildSummary({
+    month,
+    subs,
+    cards: cards.map((c) => ({ id: c.id, name: c.name })),
+    faturaByCard,
+    cardNames: new Map(allCards.map((c) => [c.id, c.name])),
+  });
 }
 
 /* ------------------------------------------------------------------ */

@@ -10,9 +10,11 @@ type Opt = { id: string; name: string };
 export function BillForm({
   month,
   categories,
+  cards = [],
 }: {
   month: string;
   categories: Opt[];
+  cards?: Opt[];
 }) {
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState("");
@@ -69,6 +71,20 @@ export function BillForm({
           </Select>
         </div>
       </div>
+
+      {cards.length > 0 && (
+        <div>
+          <Label htmlFor="accountId">Fatura de cartão (opcional)</Label>
+          <Select id="accountId" name="accountId" defaultValue="">
+            <option value="">Não é fatura de cartão</option>
+            {cards.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+      )}
 
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <span>Parcela</span>

@@ -13,6 +13,8 @@ import {
   getRecurringBillCount,
   getRecurringForecast,
   getIncomeBreakdown,
+  getCreditCards,
+  getSubscriptionSummary,
 } from "@/lib/data";
 import { monthKey, shiftMonth } from "@/lib/utils";
 
@@ -35,7 +37,7 @@ export default async function ContasPage({
 
   const prevMonth = shiftMonth(month, -1);
 
-  const [bills, categories, recurringCount, forecast, income, prevBills] =
+  const [bills, categories, recurringCount, forecast, income, prevBills, cardAccounts, subs] =
     await Promise.all([
       getMonthlyBills(month),
       getCategories(),
@@ -43,7 +45,14 @@ export default async function ContasPage({
       getRecurringForecast(),
       getIncomeBreakdown(month),
       getMonthlyBills(prevMonth),
+      getCreditCards(),
+      getSubscriptionSummary(month),
     ]);
+  const cards = cardAccounts.map((c) => ({ id: c.id, name: c.name }));
+  // % de assinaturas na fatura de cada cartão (para o selo na linha da fatura).
+  const subsPctByCard = new Map(
+    subs.cards.map((c) => [c.card.id, c.pct] as const),
+  );
 
   const canReplicate = prevBills.length > 0;
   const nextMonth = shiftMonth(month, 1);
@@ -62,6 +71,7 @@ export default async function ContasPage({
   const rows: Bill[] = bills.map((b) => ({
     ...b,
     pct: total > 0 ? Number(b.amount) / total : 0,
+    subsPct: b.accountId ? (subsPctByCard.get(b.accountId) ?? null) : null,
   }));
 
   return (
@@ -133,7 +143,7 @@ export default async function ContasPage({
                   />
                 )}
               </div>
-              <BillForm month={month} categories={categories} />
+              <BillForm month={month} categories={categories} cards={cards} />
             </CardContent>
           </Card>
         }
@@ -153,7 +163,7 @@ export default async function ContasPage({
             </div>
           </div>
         ) : (
-          <BillsList bills={rows} categories={categories} />
+          <BillsList bills={rows} categories={categories} cards={cards} />
         )}
       </ContasCockpit>
     </div>

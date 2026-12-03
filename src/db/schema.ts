@@ -68,6 +68,11 @@ export const importStatus = pgEnum("import_status", [
 
 export const ruleMatchType = pgEnum("rule_match_type", ["KEYWORD", "REGEX"]);
 
+export const subscriptionCycle = pgEnum("subscription_cycle", [
+  "MONTHLY",
+  "YEARLY",
+]);
+
 /* ------------------------------------------------------------------ */
 /* Helpers de coluna                                                  */
 /* ------------------------------------------------------------------ */
@@ -198,11 +203,44 @@ export const monthlyBillStatus = pgTable(
     ),
     pixKey: text("pix_key"), // chave PIX p/ copiar na hora de pagar
     notes: text("notes"), // observações livres (recebedor, banco...)
+    // Se esta conta é a fatura de um cartão, qual cartão. Base do % de assinaturas.
+    accountId: uuid("account_id").references(() => account.id, {
+      onDelete: "set null",
+    }),
     createdAt: createdAt(),
   },
   (t) => [
     index("mbs_user_month_idx").on(t.userId, t.month),
     uniqueIndex("mbs_unique_idx").on(t.userId, t.month, t.recurringBillId),
+  ],
+);
+
+/**
+ * Assinaturas cobradas em cartão. É uma VISÃO de acompanhamento: não gera
+ * transação nem conta do mês (a fatura já entra pela importação e é paga como
+ * TRANSFER) — senão o gasto contaria em dobro.
+ * Ativa num mês M se ends_on é nulo ou >= primeiro dia de M.
+ */
+export const subscription = pgTable(
+  "subscription",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: userId(),
+    name: text("name").notNull(),
+    amount: money("amount").notNull(), // valor de UMA cobrança (mensal ou anual)
+    cycle: subscriptionCycle("cycle").notNull().default("MONTHLY"),
+    billingDay: integer("billing_day"), // dia do mês da cobrança
+    billingMonth: integer("billing_month"), // 1-12; só p/ ciclo anual
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => account.id, { onDelete: "restrict" }), // o cartão
+    endsOn: date("ends_on"), // quando termina/terminou; nulo = segue ativa
+    notes: text("notes"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("subscription_user_idx").on(t.userId),
+    index("subscription_account_idx").on(t.accountId),
   ],
 );
 
@@ -327,6 +365,7 @@ export type Transaction = typeof transaction.$inferSelect;
 export type NewTransaction = typeof transaction.$inferInsert;
 export type RecurringBill = typeof recurringBill.$inferSelect;
 export type MonthlyBillStatus = typeof monthlyBillStatus.$inferSelect;
+export type Subscription = typeof subscription.$inferSelect;
 export type Debt = typeof debt.$inferSelect;
 export type IncomeSource = typeof incomeSource.$inferSelect;
 export type MonthlyIncome = typeof monthlyIncome.$inferSelect;

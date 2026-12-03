@@ -11,6 +11,7 @@ import {
   CreditCard,
   Landmark,
   Tags,
+  Repeat,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +23,7 @@ const NAV = [
   { href: "/carteiras", label: "Carteiras", icon: Landmark },
   { href: "/categorias", label: "Categorias", icon: Tags },
   { href: "/cartoes", label: "Cartões", icon: CreditCard },
+  { href: "/assinaturas", label: "Assinaturas", icon: Repeat },
   { href: "/dividas", label: "Dívidas", icon: HandCoins },
 ];
 

@@ -29,9 +29,11 @@ const SORTS: { key: Sort; label: string }[] = [
 export function BillsList({
   bills,
   categories,
+  cards = [],
 }: {
   bills: Bill[];
   categories: Opt[];
+  cards?: Opt[];
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("default");
@@ -147,6 +149,7 @@ export function BillsList({
               key={b.id}
               bill={b}
               categories={categories}
+              cards={cards}
               selected={selected.has(b.id)}
               onToggleSelected={() => toggleSelected(b.id)}
             />

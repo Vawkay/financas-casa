@@ -12,9 +12,26 @@ import {
   incomeSource,
   monthlyIncome,
   debt,
+  subscription,
 } from "@/db/schema";
 import { monthKey, shiftMonth } from "@/lib/utils";
 import { requireUser } from "@/lib/auth";
+
+/** Devolve o id se for um cartão de crédito do usuário; senão null. */
+async function ownCardId(userId: string, id: string): Promise<string | null> {
+  if (!id) return null;
+  const [row] = await db
+    .select({ id: account.id })
+    .from(account)
+    .where(
+      and(
+        eq(account.id, id),
+        eq(account.userId, userId),
+        eq(account.type, "CREDIT_CARD"),
+      ),
+    );
+  return row?.id ?? null;
+}
 
 /* ------------------------------------------------------------------ */
 /* Seed inicial — contas e categorias do Felipe                       */
@@ -382,6 +399,10 @@ export async function addMonthlyBill(formData: FormData) {
   const installmentTotal = instTotalRaw ? Number(instTotalRaw) : null;
   const pixKey = String(formData.get("pixKey") ?? "").trim() || null;
   const notes = String(formData.get("notes") ?? "").trim() || null;
+  const accountId = await ownCardId(
+    user.id,
+    String(formData.get("accountId") ?? ""),
+  );
 
   if (!name) return { ok: false, message: "Informe o nome da conta." };
   if (!amount || Number(amount) <= 0)
@@ -416,9 +437,11 @@ export async function addMonthlyBill(formData: FormData) {
     installmentTotal,
     pixKey,
     notes,
+    accountId,
   });
 
   revalidatePath("/contas");
+  revalidatePath("/assinaturas");
   revalidatePath("/");
   return { ok: true, message: "Conta adicionada ao mês." };
 }
@@ -482,6 +505,10 @@ export async function updateMonthlyBill(formData: FormData) {
   const installmentTotal = instTotalRaw ? Number(instTotalRaw) : null;
   const pixKey = String(formData.get("pixKey") ?? "").trim() || null;
   const notes = String(formData.get("notes") ?? "").trim() || null;
+  const accountId = await ownCardId(
+    user.id,
+    String(formData.get("accountId") ?? ""),
+  );
   // Por padrão o valor é só deste mês; marque para virar o padrão dos próximos.
   const applyAmountForward = formData.get("applyAmountForward") === "on";
 
@@ -509,6 +536,7 @@ export async function updateMonthlyBill(formData: FormData) {
       installmentTotal,
       pixKey,
       notes,
+      accountId,
     })
     .where(
       and(eq(monthlyBillStatus.id, id), eq(monthlyBillStatus.userId, user.id)),
@@ -535,6 +563,7 @@ export async function updateMonthlyBill(formData: FormData) {
   }
 
   revalidatePath("/contas");
+  revalidatePath("/assinaturas");
   revalidatePath("/");
   return { ok: true, message: "Conta atualizada." };
 }
@@ -591,6 +620,7 @@ export async function generateMonthFromRecurring(month: string) {
       installmentTotal: monthlyBillStatus.installmentTotal,
       pixKey: monthlyBillStatus.pixKey,
       notes: monthlyBillStatus.notes,
+      accountId: monthlyBillStatus.accountId,
       recurringDefaultAmount: recurringBill.defaultAmount,
     })
     .from(monthlyBillStatus)
@@ -632,6 +662,7 @@ export async function generateMonthFromRecurring(month: string) {
       installmentTotal: b.installmentTotal,
       pixKey: b.pixKey,
       notes: b.notes,
+      accountId: b.accountId,
     });
   }
 
@@ -658,6 +689,108 @@ export async function generateMonthFromRecurring(month: string) {
         ? `${toInsert.length} contas replicadas de ${prevMonth}.`
         : `Nenhuma conta nova para replicar (${prevMonth} já copiado ou vazio).`,
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* Assinaturas                                                        */
+/* ------------------------------------------------------------------ */
+
+type SubscriptionValues = {
+  name: string;
+  amount: string;
+  cycle: "MONTHLY" | "YEARLY";
+  billingDay: number | null;
+  billingMonth: number | null;
+  accountId: string;
+  endsOn: string | null;
+  notes: string | null;
+};
+
+/** Lê e valida o formulário de assinatura. Devolve os valores ou uma mensagem de erro. */
+async function parseSubscriptionForm(
+  userId: string,
+  formData: FormData,
+): Promise<{ values: SubscriptionValues } | { error: string }> {
+  const name = String(formData.get("name") ?? "").trim();
+  const amount = String(formData.get("amount") ?? "").trim().replace(",", ".");
+  const cycle = formData.get("cycle") === "YEARLY" ? "YEARLY" : "MONTHLY";
+  const dayRaw = String(formData.get("billingDay") ?? "").trim();
+  const monthRaw = String(formData.get("billingMonth") ?? "").trim();
+  const endsOnRaw = String(formData.get("endsOn") ?? "").trim();
+  const notes = String(formData.get("notes") ?? "").trim() || null;
+
+  if (!name) return { error: "Informe o nome da assinatura." };
+  if (!amount || !(Number(amount) > 0)) return { error: "Informe um valor válido." };
+
+  const billingDay = dayRaw ? Number(dayRaw) : null;
+  if (billingDay !== null && !(Number.isInteger(billingDay) && billingDay >= 1 && billingDay <= 31))
+    return { error: "O dia da cobrança deve estar entre 1 e 31." };
+
+  let billingMonth: number | null = null;
+  if (cycle === "YEARLY") {
+    billingMonth = monthRaw ? Number(monthRaw) : null;
+    if (billingMonth === null || !(Number.isInteger(billingMonth) && billingMonth >= 1 && billingMonth <= 12))
+      return { error: "Plano anual: informe o mês da cobrança (1 a 12)." };
+  }
+
+  if (endsOnRaw && !/^\d{4}-\d{2}-\d{2}$/.test(endsOnRaw))
+    return { error: "Data de fim inválida." };
+
+  const accountId = await ownCardId(userId, String(formData.get("accountId") ?? ""));
+  if (!accountId) return { error: "Escolha o cartão em que a assinatura é cobrada." };
+
+  return {
+    values: {
+      name,
+      amount,
+      cycle,
+      billingDay,
+      billingMonth,
+      accountId,
+      endsOn: endsOnRaw || null,
+      notes,
+    },
+  };
+}
+
+export async function createSubscription(formData: FormData) {
+  const user = await requireUser();
+  const parsed = await parseSubscriptionForm(user.id, formData);
+  if ("error" in parsed) return { ok: false, message: parsed.error };
+
+  await db.insert(subscription).values({ userId: user.id, ...parsed.values });
+
+  revalidatePath("/assinaturas");
+  revalidatePath("/contas");
+  return { ok: true, message: "Assinatura adicionada." };
+}
+
+export async function updateSubscription(formData: FormData) {
+  const user = await requireUser();
+  const id = String(formData.get("id") ?? "");
+  const parsed = await parseSubscriptionForm(user.id, formData);
+  if ("error" in parsed) return { ok: false, message: parsed.error };
+
+  const updated = await db
+    .update(subscription)
+    .set(parsed.values)
+    .where(and(eq(subscription.id, id), eq(subscription.userId, user.id)))
+    .returning({ id: subscription.id });
+  if (updated.length === 0) return { ok: false, message: "Assinatura não encontrada." };
+
+  revalidatePath("/assinaturas");
+  revalidatePath("/contas");
+  return { ok: true, message: "Assinatura atualizada." };
+}
+
+export async function deleteSubscription(id: string) {
+  const user = await requireUser();
+  await db
+    .delete(subscription)
+    .where(and(eq(subscription.id, id), eq(subscription.userId, user.id)));
+  revalidatePath("/assinaturas");
+  revalidatePath("/contas");
+  return { ok: true };
 }
 
 /** Contas fixas recorrentes da planilha (Junho/2026 como referência). */
