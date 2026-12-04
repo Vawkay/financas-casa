@@ -244,6 +244,31 @@ export const subscription = pgTable(
   ],
 );
 
+/**
+ * Mudanças de preço de uma assinatura. `subscription.amount` é o valor inicial;
+ * cada linha aqui vale a partir do mês `validFrom` até a próxima mudança.
+ */
+export const subscriptionPrice = pgTable(
+  "subscription_price",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: userId(),
+    subscriptionId: uuid("subscription_id")
+      .notNull()
+      .references(() => subscription.id, { onDelete: "cascade" }),
+    validFrom: varchar("valid_from", { length: 7 }).notNull(), // YYYY-MM
+    amount: money("amount").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("subscription_price_user_idx").on(t.userId),
+    uniqueIndex("subscription_price_unique_idx").on(
+      t.subscriptionId,
+      t.validFrom,
+    ),
+  ],
+);
+
 export const debt = pgTable(
   "debt",
   {

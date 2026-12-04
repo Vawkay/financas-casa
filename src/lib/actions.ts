@@ -13,6 +13,7 @@ import {
   monthlyIncome,
   debt,
   subscription,
+  subscriptionPrice,
 } from "@/db/schema";
 import { monthKey, shiftMonth } from "@/lib/utils";
 import { requireUser } from "@/lib/auth";
@@ -788,6 +789,53 @@ export async function deleteSubscription(id: string) {
   await db
     .delete(subscription)
     .where(and(eq(subscription.id, id), eq(subscription.userId, user.id)));
+  revalidatePath("/assinaturas");
+  revalidatePath("/contas");
+  return { ok: true };
+}
+
+/** Registra que a assinatura passa a custar `amount` a partir de `validFrom`. */
+export async function setSubscriptionPrice(formData: FormData) {
+  const user = await requireUser();
+  const subscriptionId = String(formData.get("subscriptionId") ?? "");
+  const amount = String(formData.get("amount") ?? "").trim().replace(",", ".");
+  const validFrom = String(formData.get("validFrom") ?? "");
+
+  if (!amount || !(Number(amount) > 0))
+    return { ok: false, message: "Informe um valor válido." };
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(validFrom))
+    return { ok: false, message: "Escolha o mês a partir do qual vale." };
+
+  const [own] = await db
+    .select({ id: subscription.id })
+    .from(subscription)
+    .where(
+      and(eq(subscription.id, subscriptionId), eq(subscription.userId, user.id)),
+    );
+  if (!own) return { ok: false, message: "Assinatura não encontrada." };
+
+  // Uma segunda mudança no mesmo mês substitui a primeira.
+  await db
+    .insert(subscriptionPrice)
+    .values({ userId: user.id, subscriptionId, validFrom, amount })
+    .onConflictDoUpdate({
+      target: [subscriptionPrice.subscriptionId, subscriptionPrice.validFrom],
+      set: { amount },
+    });
+
+  revalidatePath("/assinaturas");
+  revalidatePath("/contas");
+  return { ok: true, message: "Preço atualizado." };
+}
+
+/** Apaga uma mudança de preço; o valor anterior volta a valer. */
+export async function deleteSubscriptionPrice(id: string) {
+  const user = await requireUser();
+  await db
+    .delete(subscriptionPrice)
+    .where(
+      and(eq(subscriptionPrice.id, id), eq(subscriptionPrice.userId, user.id)),
+    );
   revalidatePath("/assinaturas");
   revalidatePath("/contas");
   return { ok: true };

@@ -11,6 +11,7 @@ import {
   monthlyIncome,
   debt,
   subscription,
+  subscriptionPrice,
 } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { monthKey } from "@/lib/utils";
@@ -162,12 +163,17 @@ export async function getSubscriptionSummary(
 ): Promise<SubscriptionSummary> {
   const user = await requireUser();
 
-  const [rows, cards, allCards, faturas] = await Promise.all([
+  const [rows, priceRows, cards, allCards, faturas] = await Promise.all([
     db
       .select()
       .from(subscription)
       .where(eq(subscription.userId, user.id))
       .orderBy(subscription.name),
+    db
+      .select()
+      .from(subscriptionPrice)
+      .where(eq(subscriptionPrice.userId, user.id))
+      .orderBy(subscriptionPrice.validFrom),
     getCreditCards(),
     db
       .select({ id: account.id, name: account.name })
@@ -193,6 +199,13 @@ export async function getSubscriptionSummary(
     id: r.id,
     name: r.name,
     amount: Number(r.amount),
+    prices: priceRows
+      .filter((p) => p.subscriptionId === r.id)
+      .map((p) => ({
+        id: p.id,
+        validFrom: p.validFrom,
+        amount: Number(p.amount),
+      })),
     cycle: r.cycle,
     billingDay: r.billingDay,
     billingMonth: r.billingMonth,

@@ -68,7 +68,9 @@ export function SubscriptionFields({
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div>
-          <Label htmlFor="sub-amount">Valor (R$)</Label>
+          <Label htmlFor="sub-amount">
+            {defaults?.prices.length ? "Valor inicial (R$)" : "Valor (R$)"}
+          </Label>
           <Input
             id="sub-amount"
             name="amount"

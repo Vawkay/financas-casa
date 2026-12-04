@@ -2,6 +2,8 @@
  * Regras de cálculo das assinaturas (puro, sem acesso a banco).
  *
  * - Ativa num mês M: `endsOn` nulo ou >= primeiro dia de M.
+ * - Preço num mês M: a última mudança com `validFrom` <= M; sem nenhuma, o
+ *   valor inicial (`amount`).
  * - Cobrança que cai na fatura do mês: mensal = valor; anual = valor só no
  *   mês de cobrança (`billingMonth`), 0 nos demais.
  * - Equivalente mensal: anual = valor / 12.
@@ -11,10 +13,17 @@
 
 export type SubscriptionCycle = "MONTHLY" | "YEARLY";
 
+export type PriceChange = {
+  id: string;
+  validFrom: string; // YYYY-MM
+  amount: number;
+};
+
 export type SubscriptionItem = {
   id: string;
   name: string;
-  amount: number;
+  amount: number; // valor inicial
+  prices: PriceChange[]; // mudanças, da mais antiga para a mais nova
   cycle: SubscriptionCycle;
   billingDay: number | null;
   billingMonth: number | null;
@@ -32,20 +41,40 @@ export function isActiveIn(s: SubscriptionItem, month: string): boolean {
   return s.endsOn === null || s.endsOn >= `${month}-01`;
 }
 
+/** Valor de uma cobrança que valia no mês `month` (YYYY-MM). */
+export function priceIn(s: SubscriptionItem, month: string): number {
+  let price = s.amount;
+  for (const p of s.prices) {
+    if (p.validFrom > month) break;
+    price = p.amount;
+  }
+  return price;
+}
+
+/** Primeira mudança de preço que começa depois do mês `month`, se houver. */
+export function nextPriceChange(
+  s: SubscriptionItem,
+  month: string,
+): PriceChange | undefined {
+  return s.prices.find((p) => p.validFrom > month);
+}
+
 /** Quanto desta assinatura cai na fatura do mês `month` (YYYY-MM). */
 export function chargeInMonth(s: SubscriptionItem, month: string): number {
   if (!isActiveIn(s, month)) return 0;
-  if (s.cycle === "MONTHLY") return s.amount;
+  if (s.cycle === "MONTHLY") return priceIn(s, month);
   const m = Number(month.split("-")[1]);
-  return s.billingMonth === m ? s.amount : 0;
+  return s.billingMonth === m ? priceIn(s, month) : 0;
 }
 
-export function monthlyEquivalent(s: SubscriptionItem): number {
-  return s.cycle === "YEARLY" ? s.amount / 12 : s.amount;
+export function monthlyEquivalent(s: SubscriptionItem, month: string): number {
+  const price = priceIn(s, month);
+  return s.cycle === "YEARLY" ? price / 12 : price;
 }
 
-export function yearlyCost(s: SubscriptionItem): number {
-  return s.cycle === "YEARLY" ? s.amount : s.amount * 12;
+export function yearlyCost(s: SubscriptionItem, month: string): number {
+  const price = priceIn(s, month);
+  return s.cycle === "YEARLY" ? price : price * 12;
 }
 
 export type CardSummary = {
@@ -117,8 +146,11 @@ export function buildSummary(args: {
       charge,
       faturaTotal,
       pct: faturaTotal > 0 ? charge / faturaTotal : null,
-      monthlyEquivalent: activeSubs.reduce((s, x) => s + monthlyEquivalent(x), 0),
-      yearly: activeSubs.reduce((s, x) => s + yearlyCost(x), 0),
+      monthlyEquivalent: activeSubs.reduce(
+        (s, x) => s + monthlyEquivalent(x, month),
+        0,
+      ),
+      yearly: activeSubs.reduce((s, x) => s + yearlyCost(x, month), 0),
     },
   };
 }
