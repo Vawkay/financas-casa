@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isEmailAllowed } from "@/lib/auth";
+import { NEXT_COOKIE, safeNextPath } from "@/lib/redirect";
 
 /**
  * Troca o code do magic link por uma sessão. Bloqueia e-mails fora da allowlist.
@@ -8,7 +9,9 @@ import { isEmailAllowed } from "@/lib/auth";
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const next = searchParams.get("next") ?? "/";
+  const next = safeNextPath(
+    request.cookies.get(NEXT_COOKIE)?.value ?? searchParams.get("next"),
+  );
 
   if (code) {
     const supabase = await createClient();
@@ -24,7 +27,9 @@ export async function GET(request: NextRequest) {
         return NextResponse.redirect(`${origin}/login?error=nao_autorizado`);
       }
 
-      return NextResponse.redirect(`${origin}${next}`);
+      const response = NextResponse.redirect(`${origin}${next}`);
+      response.cookies.delete(NEXT_COOKIE);
+      return response;
     }
   }
 

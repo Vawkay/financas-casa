@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, lt, lte, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   account,
@@ -31,10 +31,14 @@ function monthRange(month: string) {
 
 export async function getAccounts() {
   const user = await requireUser();
+  return accountsFor(user.id);
+}
+
+export async function accountsFor(userId: string) {
   return db
     .select()
     .from(account)
-    .where(and(eq(account.userId, user.id), eq(account.archived, false)))
+    .where(and(eq(account.userId, userId), eq(account.archived, false)))
     .orderBy(account.createdAt);
 }
 
@@ -50,6 +54,10 @@ export async function getCategories() {
 /** Resumo do mês: receitas, gastos (despesas) e saldo das contas. */
 export async function getMonthSummary(month: string = monthKey()) {
   const user = await requireUser();
+  return monthSummaryFor(user.id, month);
+}
+
+export async function monthSummaryFor(userId: string, month: string) {
   const { start, end } = monthRange(month);
 
   const [agg] = await db
@@ -60,7 +68,7 @@ export async function getMonthSummary(month: string = monthKey()) {
     .from(transaction)
     .where(
       and(
-        eq(transaction.userId, user.id),
+        eq(transaction.userId, userId),
         gte(transaction.date, start),
         lt(transaction.date, end),
       ),
@@ -73,7 +81,7 @@ export async function getMonthSummary(month: string = monthKey()) {
     .from(account)
     .where(
       and(
-        eq(account.userId, user.id),
+        eq(account.userId, userId),
         eq(account.type, "CHECKING"),
         eq(account.archived, false),
       ),
@@ -112,12 +120,61 @@ export async function getRecentTransactions(limit = 30) {
     .limit(limit);
 }
 
+/** Busca de transações por período, categoria e texto (usada pelo MCP). */
+export async function searchTransactionsFor(
+  userId: string,
+  filters: {
+    from?: string; // YYYY-MM-DD, inclusive
+    to?: string; // YYYY-MM-DD, inclusive
+    category?: string;
+    text?: string;
+    limit: number;
+  },
+) {
+  // Escapa os curingas do LIKE para o texto ser buscado literalmente.
+  const like = (v: string) => `%${v.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+  return db
+    .select({
+      date: transaction.date,
+      amount: transaction.amount,
+      type: transaction.type,
+      description: transaction.description,
+      rawDescription: transaction.rawDescription,
+      accountName: account.name,
+      categoryName: category.name,
+    })
+    .from(transaction)
+    .leftJoin(account, eq(transaction.accountId, account.id))
+    .leftJoin(category, eq(transaction.categoryId, category.id))
+    .where(
+      and(
+        eq(transaction.userId, userId),
+        filters.from ? gte(transaction.date, filters.from) : undefined,
+        filters.to ? lte(transaction.date, filters.to) : undefined,
+        filters.category ? ilike(category.name, like(filters.category)) : undefined,
+        filters.text
+          ? or(
+              ilike(transaction.description, like(filters.text)),
+              ilike(transaction.rawDescription, like(filters.text)),
+            )
+          : undefined,
+      ),
+    )
+    .orderBy(desc(transaction.date), desc(transaction.createdAt))
+    .limit(filters.limit);
+}
+
 /* ------------------------------------------------------------------ */
 /* Contas do mês                                                      */
 /* ------------------------------------------------------------------ */
 
 export async function getMonthlyBills(month: string = monthKey()) {
   const user = await requireUser();
+  return monthlyBillsFor(user.id, month);
+}
+
+export async function monthlyBillsFor(userId: string, month: string) {
   return db
     .select({
       id: monthlyBillStatus.id,
@@ -137,7 +194,7 @@ export async function getMonthlyBills(month: string = monthKey()) {
     .leftJoin(category, eq(monthlyBillStatus.categoryId, category.id))
     .where(
       and(
-        eq(monthlyBillStatus.userId, user.id),
+        eq(monthlyBillStatus.userId, userId),
         eq(monthlyBillStatus.month, month),
       ),
     )
@@ -162,23 +219,29 @@ export async function getSubscriptionSummary(
   month: string = monthKey(),
 ): Promise<SubscriptionSummary> {
   const user = await requireUser();
+  return subscriptionSummaryFor(user.id, month);
+}
 
+export async function subscriptionSummaryFor(
+  userId: string,
+  month: string,
+): Promise<SubscriptionSummary> {
   const [rows, priceRows, cards, allCards, faturas] = await Promise.all([
     db
       .select()
       .from(subscription)
-      .where(eq(subscription.userId, user.id))
+      .where(eq(subscription.userId, userId))
       .orderBy(subscription.name),
     db
       .select()
       .from(subscriptionPrice)
-      .where(eq(subscriptionPrice.userId, user.id))
+      .where(eq(subscriptionPrice.userId, userId))
       .orderBy(subscriptionPrice.validFrom),
-    getCreditCards(),
+    accountsFor(userId).then((a) => a.filter((c) => c.type === "CREDIT_CARD")),
     db
       .select({ id: account.id, name: account.name })
       .from(account)
-      .where(and(eq(account.userId, user.id), eq(account.type, "CREDIT_CARD"))),
+      .where(and(eq(account.userId, userId), eq(account.type, "CREDIT_CARD"))),
     db
       .select({
         accountId: monthlyBillStatus.accountId,
@@ -187,7 +250,7 @@ export async function getSubscriptionSummary(
       .from(monthlyBillStatus)
       .where(
         and(
-          eq(monthlyBillStatus.userId, user.id),
+          eq(monthlyBillStatus.userId, userId),
           eq(monthlyBillStatus.month, month),
           sql`${monthlyBillStatus.accountId} is not null`,
         ),
@@ -234,10 +297,14 @@ export async function getSubscriptionSummary(
 
 export async function getDebts() {
   const user = await requireUser();
+  return debtsFor(user.id);
+}
+
+export async function debtsFor(userId: string) {
   return db
     .select()
     .from(debt)
-    .where(eq(debt.userId, user.id))
+    .where(eq(debt.userId, userId))
     .orderBy(desc(debt.active), desc(debt.principalTotal));
 }
 
@@ -316,6 +383,10 @@ export async function getRecurringForecast() {
  */
 export async function getIncomeBreakdown(month: string) {
   const user = await requireUser();
+  return incomeBreakdownFor(user.id, month);
+}
+
+export async function incomeBreakdownFor(userId: string, month: string) {
   const rows = await db
     .select({
       id: incomeSource.id,
@@ -331,11 +402,11 @@ export async function getIncomeBreakdown(month: string) {
       and(
         eq(monthlyIncome.incomeSourceId, incomeSource.id),
         eq(monthlyIncome.month, month),
-        eq(monthlyIncome.userId, user.id),
+        eq(monthlyIncome.userId, userId),
       ),
     )
     .where(
-      and(eq(incomeSource.userId, user.id), eq(incomeSource.active, true)),
+      and(eq(incomeSource.userId, userId), eq(incomeSource.active, true)),
     )
     .orderBy(incomeSource.createdAt);
 

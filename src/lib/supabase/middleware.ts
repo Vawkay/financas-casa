@@ -1,5 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { NEXT_COOKIE } from "@/lib/redirect";
+
+// Repetido aqui porque lib/mcp/config é "server-only".
+const MCP_PATH = "/api/mcp";
 
 const PUBLIC_PATHS = ["/login", "/auth"];
 
@@ -8,6 +12,12 @@ const PUBLIC_PATHS = ["/login", "/auth"];
  * usuários não autenticados são redirecionados para /login.
  */
 export async function updateSession(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  // MCP e metadados OAuth não usam cookie de sessão: o MCP valida o token.
+  if (pathname === MCP_PATH || pathname.startsWith("/.well-known/")) {
+    return NextResponse.next();
+  }
+
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -41,7 +51,19 @@ export async function updateSession(request: NextRequest) {
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
-    return NextResponse.redirect(url);
+    url.search = "";
+    const redirect = NextResponse.redirect(url);
+    // Pedido de autorização do MCP: lembrar para voltar depois do login.
+    if (path === "/oauth/consent") {
+      redirect.cookies.set(NEXT_COOKIE, `${path}${request.nextUrl.search}`, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: request.nextUrl.protocol === "https:",
+        maxAge: 600,
+        path: "/",
+      });
+    }
+    return redirect;
   }
 
   if (user && path === "/login") {
