@@ -9,6 +9,7 @@ import {
   date,
   varchar,
   timestamp,
+  jsonb,
   index,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
@@ -267,6 +268,26 @@ export const subscriptionPrice = pgTable(
       t.validFrom,
     ),
   ],
+);
+
+/**
+ * Alterações feitas pela IA (MCP), com o antes e o depois, para conferir e
+ * desfazer. SQL em db/historico-ia.sql.
+ */
+export const aiChange = pgTable(
+  "ai_change",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: userId(),
+    tool: text("tool").notNull(),
+    targetId: uuid("target_id").notNull(),
+    summary: text("summary").notNull(),
+    before: jsonb("before").$type<Record<string, unknown>>(),
+    after: jsonb("after").$type<Record<string, unknown>>().notNull(),
+    createdAt: createdAt(),
+    undoneAt: timestamp("undone_at", { withTimezone: true }),
+  },
+  (t) => [index("ai_change_user_idx").on(t.userId, t.createdAt)],
 );
 
 export const debt = pgTable(

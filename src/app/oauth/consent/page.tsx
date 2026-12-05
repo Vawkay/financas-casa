@@ -23,17 +23,18 @@ export default async function ConsentPage({
           ) : (
             <>
               <p className="text-sm">
-                <strong>{result.details.client.name}</strong> quer consultar suas
-                finanças.
+                <strong>{result.details.client.name}</strong> quer consultar e
+                alterar suas finanças.
               </p>
               <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-                <li>Resumo e contas do mês</li>
-                <li>Assinaturas e dívidas</li>
-                <li>Transações</li>
+                <li>Consultar contas, assinaturas, dívidas e transações</li>
+                <li>Mudar situação e valor de contas, e criar contas</li>
+                <li>Criar, encerrar e reajustar assinaturas</li>
+                <li>Trocar a categoria de transações</li>
               </ul>
               <p className="text-xs text-muted-foreground">
-                Somente leitura. O que for consultado vai para a conversa com a
-                IA. Conta: {result.email}. Depois de decidir, você volta para{" "}
+                Alterações ficam no Histórico da IA. O que for consultado vai para
+                a conversa com a IA. Conta: {result.email}. Depois de decidir, você volta para{" "}
                 {new URL(result.details.redirect_uri).host}.
               </p>
               <form action={decideAuthorization} className="flex gap-2">

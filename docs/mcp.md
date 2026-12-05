@@ -1,10 +1,16 @@
 # Conexão com IA via MCP
 
-O app expõe um servidor MCP **somente leitura** em `/api/mcp`. O login é OAuth 2.1
+O app expõe um servidor MCP em `/api/mcp`. O login é OAuth 2.1
 pelo Supabase Auth; a aprovação acontece em `/oauth/consent`.
 
-Ferramentas: `resumo_do_mes`, `contas_do_mes`, `assinaturas`, `dividas`, `transacoes`.
-Chave PIX, observações e senha de PDF não são expostas.
+Consultas: `resumo_do_mes`, `contas_do_mes`, `assinaturas`, `dividas`, `transacoes`,
+`categorias`. Chave PIX, observações e senha de PDF não são expostas.
+
+Alterações (um item por vez, nada é apagado): `mudar_situacao_conta`,
+`ajustar_valor_conta`, `adicionar_conta`, `criar_assinatura`, `encerrar_assinatura`,
+`reajustar_assinatura`, `mudar_categoria_transacao`. Cada uma é registrada em
+`ai_change` (SQL em `src/db/historico-ia.sql`) e pode ser desfeita na tela
+**Histórico da IA**. No Claude, mantenha essas ferramentas pedindo aprovação.
 
 ## Configuração (uma vez, nesta ordem)
 

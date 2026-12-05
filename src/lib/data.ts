@@ -12,6 +12,7 @@ import {
   debt,
   subscription,
   subscriptionPrice,
+  aiChange,
 } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { monthKey } from "@/lib/utils";
@@ -44,10 +45,14 @@ export async function accountsFor(userId: string) {
 
 export async function getCategories() {
   const user = await requireUser();
+  return categoriesFor(user.id);
+}
+
+export async function categoriesFor(userId: string) {
   return db
     .select()
     .from(category)
-    .where(eq(category.userId, user.id))
+    .where(eq(category.userId, userId))
     .orderBy(category.name);
 }
 
@@ -120,6 +125,17 @@ export async function getRecentTransactions(limit = 30) {
     .limit(limit);
 }
 
+/** Histórico de alterações da IA, mais recentes primeiro. */
+export async function getAiChanges(limit = 100) {
+  const user = await requireUser();
+  return db
+    .select()
+    .from(aiChange)
+    .where(eq(aiChange.userId, user.id))
+    .orderBy(desc(aiChange.createdAt))
+    .limit(limit);
+}
+
 /** Busca de transações por período, categoria e texto (usada pelo MCP). */
 export async function searchTransactionsFor(
   userId: string,
@@ -136,6 +152,7 @@ export async function searchTransactionsFor(
 
   return db
     .select({
+      id: transaction.id,
       date: transaction.date,
       amount: transaction.amount,
       type: transaction.type,

@@ -12,6 +12,7 @@ import {
   Landmark,
   Tags,
   Repeat,
+  History,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +26,7 @@ const NAV = [
   { href: "/cartoes", label: "Cartões", icon: CreditCard },
   { href: "/assinaturas", label: "Assinaturas", icon: Repeat },
   { href: "/dividas", label: "Dívidas", icon: HandCoins },
+  { href: "/historico-ia", label: "Histórico da IA", icon: History },
 ];
 
 export function AppShell({
