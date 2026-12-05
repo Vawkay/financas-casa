@@ -15,7 +15,9 @@ Chave PIX, observações e senha de PDF não são expostas.
 3. **Supabase → Authentication → OAuth Server:** ativar o *OAuth 2.1 server*, definir o
    *Authorization Path* como `/oauth/consent` e deixar o registro dinâmico **desligado**.
 4. **Supabase → Authentication → OAuth Apps:** criar um app *Confidential* com o redirect
-   `https://claude.ai/api/mcp/auth_callback`. Guardar o Client ID e o Client Secret.
+   `https://claude.ai/api/mcp/auth_callback`. Em *Token Endpoint Auth Method*, escolher
+   `client_secret_post` (com o padrão `client_secret_basic` a conexão falha na troca
+   do token). Guardar o Client ID e o Client Secret.
 5. **Vercel → Environment Variables:** `MCP_OAUTH_CLIENT_ID` com o Client ID, e conferir
    que `ALLOWED_EMAILS` está preenchida. Publicar o app.
 6. **Claude → Conectores → Adicionar conector personalizado:** URL
